@@ -24,8 +24,10 @@ Scenes are distributed via the Planet Tanager Open Data Competition STAC catalog
 
 | Dataset | Source | Notes |
 |---|---|---|
-| Global Mangrove Watch v3 (GMW v3) | https://www.globalmangrovewatch.org | Validation reference (independent - never used in training) |
+| Global Mangrove Watch v4.1 (GMW v4.1, 2025) | https://zenodo.org/records/21346457 | Primary independent validation reference (July 2026 release, 2025 extent - never used in training or masking) |
+| Global Mangrove Watch v3 (GMW v3, 2020) | https://www.globalmangrovewatch.org | Legacy validation reference retained for temporal sensitivity comparison |
 | AOI polygons | `data/aoi/` | GeoJSON + shapefile per site |
+| GMW v4.1 subsets | `data/gmwv_4_1/` | GeoJSON per site (`gmw_{site}_{scene_id}.geojson`, gitignored) |
 | GMW v3 subsets | `data/gmw_v3/` | GeoJSON + shapefile, clipped to AOI per site |
 
 ## Local Data Folders (gitignored)

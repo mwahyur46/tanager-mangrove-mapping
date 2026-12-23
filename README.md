@@ -30,7 +30,7 @@ Tanager-1 HDF5 (data/raw/)
     └── Step 7: Zero-shot transfer to 5 scenes - no retraining
 ```
 
-The pipeline operates in three stages. In **pre-processing**, each Tanager-1 scene is converted from HDF5 to a 6-band GeoTIFF, eight spectral indices and REIP are extracted, and a coastal candidate mask (MNDWI + SAVI Otsu, capped at 500 m from water) restricts analysis to plausible mangrove pixels. In **classification and model development**, the Sangatta training anchor undergoes per-scene adaptive threshold calibration (bimodal valley detection for NDMI; forced Otsu for MVI) to generate pseudo-labels, which drive XGBoost training with 5-fold cross-validation hyperparameter tuning -- no manual labelling is required. In **transfer and validation**, the trained model is applied zero-shot to all six scenes after per-scene threshold recalibration; predictions are assessed against GMW v3 (an independent reference never used in training) using Kappa, F1, and IoU, and the final outputs are per-scene mangrove extent maps together with commission-omission error maps and a transferability summary table.
+The pipeline operates in three stages. In **pre-processing**, each Tanager-1 scene is converted from HDF5 to a 6-band GeoTIFF, eight spectral indices and REIP are extracted, and a coastal candidate mask (MNDWI + SAVI Otsu, capped at 500 m from water) restricts analysis to plausible mangrove pixels. In **classification and model development**, the Sangatta training anchor undergoes per-scene adaptive threshold calibration (bimodal valley detection for NDMI; forced Otsu for MVI) to generate pseudo-labels, which drive XGBoost training with 5-fold cross-validation hyperparameter tuning -- no manual labelling is required. In **transfer and validation**, the trained model is applied zero-shot to all six scenes after per-scene threshold recalibration; predictions are assessed against **Global Mangrove Watch (GMW) v4.1** (July 2026 release, 2025 extent -- contemporaneous with the 2025 Tanager-1 acquisitions, with legacy GMW v3 retained for reference sensitivity analysis; never used in training or masking) using Kappa, F1, and IoU, and the final outputs are per-scene mangrove extent maps together with commission-omission error maps and multi-site summary tables.
 
 <img src="docs/flowchart.jpg" width="700" alt="Pipeline Flowchart">
 
@@ -164,26 +164,49 @@ CartoDB Positron basemap with Tanager true-colour composite (R:660 nm, G:560 nm,
 
 ## Results
 
-### Training site - Sangatta (vs. GMW v3)
+All accuracy assessments below are evaluated within each scene's coastal candidate zone against an independent Global Mangrove Watch reference (never used in training, masking, or threshold calibration). With the July 2026 release of **GMW v4.1 (2025 extent)**, validation is now temporally aligned with the 2025 Tanager-1 acquisitions.
 
-| Model | OA | Kappa | Precision | Recall | F1 | IoU |
-|---|---|---|---|---|---|---|
-| XGBoost Tuned | 0.887 | 0.548 | 0.625 | 0.605 | 0.615 | 0.444 |
+### Primary Evaluation: Scenario A (XGBoost Tuned, 9 features) vs. GMW v4.1 (2025)
 
-### Zero-shot transferability (XGBoost Tuned, vs. GMW v3)
+| Site | Role | Area (ha) | OA | Kappa | Precision | Recall | F1 | IoU |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Sangatta | Train | 741.1 | 0.887 | 0.600 | 0.785 | 0.579 | 0.666 | 0.500 |
+| El Salvador | Transfer | 5,410.8 | 0.812 | 0.617 | 0.984 | 0.740 | 0.845 | 0.731 |
+| Australia | Transfer | 4,218.7 | 0.795 | 0.601 | 0.961 | 0.659 | 0.782 | 0.642 |
+| Belize 1 | Transfer | 1,514.2 | 0.921 | 0.631 | 0.575 | 0.816 | 0.675 | 0.509 |
+| Belize 2 | Transfer | 1,614.4 | 0.878 | 0.480 | 0.432 | 0.738 | 0.545 | 0.375 |
+| Gujarat | Transfer | 8.3 | 0.955 | 0.027 | 0.957 | 0.014 | 0.028 | 0.014 |
 
-| Site | Area (ha) | Kappa | Precision | Recall | F1 | IoU |
-|---|---|---|---|---|---|---|
-| Australia | 4,258.7 | 0.627 | 0.855 | 0.722 | 0.783 | 0.643 |
-| El Salvador | 5,411.2 | 0.579 | 0.943 | 0.734 | 0.826 | 0.703 |
-| Belize 1 | 1,512.9 | 0.505 | 0.421 | 0.807 | 0.553 | 0.382 |
-| Belize 2 | 1,617.8 | 0.236 | 0.178 | 0.732 | 0.287 | 0.167 |
-| Gujarat | 8.1 | −0.001 | - | - | - | - |
+### Validation Reference Sensitivity: GMW v3 (2020) vs. GMW v4.1 (2025)
 
-**Notes:**
-- Australia and El Salvador transfer well (F1 > 0.78 and 0.83 respectively).
-- Belize 2 has low precision, likely due to adjacent scene overlap and cloud/shadow edge effects.
-- Gujarat fails completely: the scene contains negligible mangrove cover (8.1 ha) relative to scene extent, causing the adaptive threshold to produce near-zero detections. This is a known limitation of pseudo-label-based transfer to very sparse sites.
+Updating the independent reference from GMW v3 to the contemporaneous GMW v4.1 improves F1 across **all 6 sites** without altering model weights, empirically confirming that apparent commission errors against GMW v3 were substantially driven by temporal mismatch:
+
+| Site | Kappa (v3) | Kappa (v4.1) | Delta Kappa | F1 (v3) | F1 (v4.1) | Delta F1 | Precision (v3 -> v4.1) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Sangatta | 0.548 | 0.600 | +0.052 | 0.615 | 0.666 | +0.052 | 0.625 -> 0.785 |
+| El Salvador | 0.579 | 0.617 | +0.038 | 0.826 | 0.845 | +0.019 | 0.943 -> 0.984 |
+| Australia | 0.624 | 0.601 | -0.023 | 0.781 | 0.782 | +0.001 | 0.857 -> 0.961 |
+| Belize 1 | 0.505 | 0.631 | +0.127 | 0.553 | 0.675 | +0.122 | 0.421 -> 0.575 |
+| Belize 2 | 0.236 | 0.480 | +0.244 | 0.287 | 0.545 | +0.258 | 0.178 -> 0.432 |
+| Gujarat | -0.001 | 0.027 | +0.028 | 0.000 | 0.028 | +0.028 | 0.000 -> 0.957 |
+
+### Hyperspectral Ablation (Journal): Scenario A (Tanager 9 features) vs. Scenario B (Sentinel-2A SRF 8 features)
+
+Convolving the full 426-band Tanager cube with Sentinel-2A spectral response functions (B3, B4, B5, B8, B11, B12; 8 indices without REIP) and evaluating against GMW v4.1 confirms that Tanager narrowband features + REIP outperform the Sentinel-2A equivalent on **6 of 6 sites**:
+
+| Site | Kappa (A: Tanager) | Kappa (B: S2A-eq) | Delta Kappa (A - B) | F1 (A: Tanager) | F1 (B: S2A-eq) | Delta F1 (A - B) |
+|---|---:|---:|---:|---:|---:|---:|
+| Sangatta | 0.600 | 0.591 | +0.009 | 0.666 | 0.656 | +0.011 |
+| El Salvador | 0.617 | 0.612 | +0.005 | 0.845 | 0.843 | +0.002 |
+| Australia | 0.601 | 0.490 | +0.111 | 0.782 | 0.696 | +0.086 |
+| Belize 1 | 0.631 | 0.603 | +0.028 | 0.675 | 0.644 | +0.030 |
+| Belize 2 | 0.480 | 0.467 | +0.013 | 0.545 | 0.525 | +0.020 |
+| Gujarat | 0.027 | 0.000 | +0.027 | 0.028 | 0.000 | +0.028 |
+
+### Methodological Diagnostics (Reference-Free Journal Experiments)
+
+- **Gujarat diagnosis (cross-biome covariate shift, not threshold failure):** Against GMW v4.1, 88 of the 92 pixels predicted by raw zero-shot XGBoost are true positives (`Precision = 0.957`), showing the model is ultra-conservative rather than hallucinatory. Furthermore, Gujarat's per-scene adaptive threshold rule alone (`MVI > 5.52 & NDMI > -0.066`) achieves **Kappa = 0.627, F1 = 0.643**, and threshold-centered XGBoost reaches **Kappa = 0.652, F1 = 0.669** (`Recall = 0.768`). Raw zero-shot transfer under-predicts Gujarat because Sangatta's humid-tropical feature splits are out-of-distribution for semi-arid *Avicennia* stands, whereas raw features outperform naive threshold-centering in dense humid deltas (El Salvador F1 `0.845` vs `0.743` rule; Australia F1 `0.782` vs `0.541` rule).
+- **Coastal candidate mask sensitivity (500 m cap trade-off):** Against GMW v4.1, the 500 m distance cap covers 52.2% (Belize 1) to 84.5% (Australia) of total scene mangrove extent. Relaxing the buffer to 1,000 m boosts full-scene F1 in wide estuaries (El Salvador `0.735 -> 0.800`; Australia `0.705 -> 0.734`) at stable precision, while marine-connected water filtering increases Belize 1 precision (`0.575 -> 0.727` at 1,500 m) but misses creek-separated stands at 30 m GSD. Integrating a low-elevation coastal DEM constraint is the most principled reference-free path forward.
 
 ## Repository Structure
 
@@ -192,38 +215,32 @@ tanager-mangrove-mapping/
 ├── notebooks/
 │   ├── 01_preprocessing.ipynb        # HDF5 inspection, band extraction, indices, adaptive threshold, REIP
 │   ├── 02_classification.ipynb       # Pseudo-labels, XGBoost training + tuning, GMW v3 evaluation
+│   ├── 02b_model_interpretation.ipynb # CV SHAP heatmap, beeswarm, and mean absolute SHAP bar
 │   ├── 03_transferability.ipynb      # Zero-shot transfer to 5 scenes, accuracy summary table
-│   └── journal/                      # Scenario B ablation (journal publication only, not competition)
+│   └── journal/                      # Scenario B ablation (journal publication only, gitignored)
 │       ├── 01b_multispectral_equivalent.ipynb
 │       ├── 02b_classification.ipynb
 │       └── 03b_transferability.ipynb
 ├── src/
+│   ├── config.py                    # Centralized site registries, constants, and path resolution
 │   ├── preprocessing.py             # HDF5 I/O, GeoTIFF conversion, indices, adaptive threshold, REIP
 │   ├── classification.py            # Pseudo-labels, RF + XGBoost, evaluation
 │   ├── evaluation.py                # GMW v3 accuracy assessment (confusion, kappa, agreement maps)
 │   ├── transferability.py           # run_transfer_scene(), run_all_transfer_sites(), TRANSFER_SITES registry
 │   ├── spatial_viz.py               # Shared map visualization helpers (used by all notebooks)
-│   ├── spectral_resampling.py       # S2A SRF convolution (journal/Scenario B only)
-│   └── gedi_utils.py                # GEDI helpers (unused - biomass out of scope)
-├── references/                      # Planet's reference implementation (not part of this submission)
-│   ├── 00_download_data.py
-│   ├── 01_feature_extraction.py
-│   ├── 02a_model_training.py
-│   ├── 02b_model_analysis.py
-│   ├── 02c_best_model_chart.py
-│   ├── 03_model_inference.py
-│   ├── 04a_visualizations_inference.py
-│   ├── 04b_visualizations_aoi.py
-│   └── src/                         # Reference helper modules (config, gee_utils, raster, etc.)
-├── run_03.py                        # Standalone local script equivalent of NB03
+│   └── spectral_resampling.py       # S2A SRF convolution (journal/Scenario B only)
+├── tests/                           # Unit tests for src/ modules and CLI runner
+├── run_03.py                        # Standalone local CLI runner equivalent of NB03
+├── pyproject.toml                   # Project metadata, pytest and ruff configuration
 ├── data/
 │   ├── raw/                         # HDF5 originals from Planet STAC (gitignored)
 │   ├── processed/                   # GeoTIFF band files + output rasters (gitignored)
 │   ├── aoi/                         # AOI polygons per site (.geojson + shp/)
-│   ├── gmw_v3/                      # GMW v3 validation subsets (.geojson + shp/)
+│   ├── gmw_v3/                      # Legacy GMW v3 validation subsets (gitignored GeoJSON)
+│   ├── gmwv_4_1/                    # Primary GMW v4.1 (2025) validation subsets (gitignored GeoJSON)
 │   └── sentinel2_srf/               # ESA S2A SRF files (journal/Scenario B only)
 └── outputs/
-    ├── figures/                     # Maps and plots (150 dpi PNG)
+    ├── figures/                     # Maps and plots (300 dpi PNG)
     ├── models/                      # Trained RF + XGBoost (.joblib, gitignored)
     ├── vector/                      # Mangrove extent GeoPackages per site (.gpkg)
     └── results/                     # Accuracy tables (.csv), thresholds per scene (.json)
@@ -257,15 +274,27 @@ Run notebooks in order. Each notebook saves outputs consumed by the next.
 Alternatively, run the transferability stage locally without Colab:
 
 ```bash
+# Default: validates against GMW v4.1 (2025)
 python run_03.py
+# Legacy comparison against GMW v3:
+python run_03.py --gmw-version v3 --no-plot
+# Run specific sites without rendering figures:
+python run_03.py --sites australia elsalvador --no-plot
+```
+
+Run the unit test suite locally:
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
 **HDF5 internal path note:** the reflectance dataset is at `HDFEOS/GRIDS/HYP/Data Fields/surface_reflectance` - note the literal space in "Data Fields". QGIS displays this as `Data_Fields` (an underscore), which is a display artifact only. h5py requires the space.
 
 ## Known Limitations
 
-- **Gujarat transfer failure:** negligible mangrove presence relative to scene extent causes near-zero pseudo-label generation. The adaptive threshold framework assumes at least a bimodal MVI/NDMI distribution, which breaks for very sparse sites.
-- **Belize 2 low precision:** adjacent strip overlap and scene-edge artifacts inflate false positives.
+- **Gujarat raw zero-shot under-prediction (cross-biome covariate shift):** Applying Sangatta's humid-tropical feature splits directly to semi-arid *Avicennia* scrub yields high precision (0.957 vs. GMW v4.1) but very low recall (0.014). Per-scene adaptive thresholding alone (`F1 = 0.643`) and threshold-centered XGBoost (`F1 = 0.669`) recover Gujarat well, indicating that biome-aware feature calibration or multi-anchor training is needed for cross-climate generalization.
+- **Belize inland commission error:** MNDWI detects isolated inland freshwater bodies alongside marine water, admitting spectrally similar wet vegetation into the candidate zone. Upgrading the candidate mask with a coastal DEM elevation constraint is planned for the journal manuscript.
+- **500 m coastal buffer ceiling:** Prevents inland rainforest false positives (e.g. Kutai National Park at Sangatta) but excludes 15-48% of interior estuarine mangrove in broad delta complexes (GMW v4.1 sensitivity analysis).
 - **Map visualization in NB03:** basemap tiles may fail to load depending on the rendering environment (Colab network restrictions). This is a known issue and does not affect accuracy results.
 
 ## Data Availability
@@ -288,6 +317,7 @@ MIT License. See `LICENSE`.
 - Baloloy, A. B., Blanco, A. C., Sta. Ana, R. R. C., & Nadaoka, K. (2020). Development and application of a new mangrove vegetation index (MVI) for rapid and accurate mangrove mapping. ISPRS Journal of Photogrammetry and Remote Sensing, 166, 95–117. https://doi.org/10.1016/j.isprsjprs.2020.06.001
 - Belgiu, M., & Dragut, L. (2016). Random forest in remote sensing: A review of applications and future directions. ISPRS Journal of Photogrammetry and Remote Sensing, 114, 24–31. https://doi.org/10.1016/j.isprsjprs.2016.01.011
 - Bunting, P., Rosenqvist, A., Lucas, R. M., Rebelo, L., Hilarides, L., Thomas, N., Hardy, A., Itoh, T., Shimada, M., & Finlayson, C. M. (2018). The Global Mangrove Watch - A new 2010 global baseline of mangrove extent. Remote Sensing, 10(10), 1669. https://doi.org/10.3390/rs10101669
+- Global Mangrove Watch (2026). Global Mangrove Watch v4.1 Timeseries (1985-2025) [Dataset]. Zenodo. https://zenodo.org/records/21346457
 - Gao, B.-C. (1996). NDWI - A normalized difference water index for remote sensing of vegetation liquid water from space. Remote Sensing of Environment, 58(3), 257–266. https://doi.org/10.1016/S0034-4257(96)00067-3
 - Huete, A. R. (1988). A soil-adjusted vegetation index (SAVI). Remote Sensing of Environment, 25(3), 295–309. https://doi.org/10.1016/0034-4257(88)90106-X
 - Lassalle, G., Ferreira, M. P., La Rosa, L. E. C., Scafutto, R. D. M., & De Souza Filho, C. R. (2022). Advances in multi- and hyperspectral remote sensing of mangrove species: A synthesis and study case on airborne and multisource spaceborne imagery. ISPRS Journal of Photogrammetry and Remote Sensing, 195, 298–312. https://doi.org/10.1016/j.isprsjprs.2022.12.003

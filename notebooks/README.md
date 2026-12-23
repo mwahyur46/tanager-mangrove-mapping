@@ -1,7 +1,7 @@
 # Notebooks
 
 Competition pipeline notebooks for mangrove extent mapping from Planet Tanager-1 hyperspectral imagery.
-Run in order — each stage depends on outputs from the previous one.
+Run in order - each stage depends on outputs from the previous one.
 
 ---
 
@@ -22,7 +22,7 @@ Run in order — each stage depends on outputs from the previous one.
 
 ## Execution Environment
 
-Primary environment is **Google Colab** — notebooks have Colab paths hardcoded in their setup cells.
+Primary environment is **Google Colab** - notebooks have Colab paths hardcoded in their setup cells.
 
 For local runs, in each notebook's setup cell:
 - Comment out the Colab `ROOT` path
@@ -51,7 +51,7 @@ python run_03.py
 
 ## Notes
 
-- GMW v3 is used for validation only — never as training input or threshold input.
+- GMW v3 is used for validation only - never as training input or threshold input.
 - Primary classifier is XGBoost Tuned. Random Forest is a comparison baseline.
 - `MVI` always uses Otsu thresholding (`force_otsu_indices=['MVI']`), never bimodal valley detection.
 - The `journal/` subfolder contains experimental notebooks that are not part of this competition submission.
