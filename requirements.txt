@@ -4,7 +4,11 @@ scipy
 matplotlib
 seaborn
 scikit-learn
+scikit-image
 xgboost
+shap
+openpyxl
+python-dotenv
 h5py
 xarray
 rioxarray

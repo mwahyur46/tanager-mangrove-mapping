@@ -313,11 +313,17 @@ def save_raster(array: np.ndarray,
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    if dtype is None:
-        dtype = rasterio.dtypes.get_minimum_dtype(int(array.max())) if np.issubdtype(array.dtype, np.integer) \
-                else 'float32'
+    is_int = np.issubdtype(array.dtype, np.integer)
     if nodata is None:
-        nodata = -1 if np.issubdtype(array.dtype, np.integer) else float('nan')
+        nodata = -1 if is_int else float('nan')
+    if dtype is None:
+        if is_int:
+            vals = [int(array.min()), int(array.max())]
+            if nodata is not None:
+                vals.append(int(nodata))
+            dtype = rasterio.dtypes.get_minimum_dtype(vals)
+        else:
+            dtype = 'float32'
 
     with rasterio.open(
         output_path, 'w',

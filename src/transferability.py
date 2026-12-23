@@ -13,6 +13,13 @@ import pandas as pd
 from pathlib import Path
 from rasterio.warp import reproject, Resampling
 
+from src.config import (
+    TRANSFER_SITES,
+    SITE_LABELS,
+    MAX_BUFFER_M,
+    FORCE_OTSU_INDICES,
+    PIXEL_AREA_HA,
+)
 from src.preprocessing import (
     load_geotiff_bands,
     compute_all_indices,
@@ -23,29 +30,8 @@ from src.classification import predict_extent, load_model
 from src.evaluation import rasterize_gmw, evaluate_against_gmw
 
 
-# =============================================================================
-# Site registry
-# =============================================================================
-
-# Training site: Sangatta (20250302_030003_92_4001)
-# Transfer sites: Gujarat, El Salvador, Belize, Australia
-# Ho Chi Minh dropped (insufficient mangrove coverage -- confirmed W8)
-
-TRANSFER_SITES = {
-    'gujarat'    : '20250311_061550_53_4001',
-    'elsalvador' : '20250223_165546_32_4001',
-    'belize'     : '20250824_171853_67_4001',
-    'belize2'    : '20250824_171857_84_4001',
-    'australia'  : '20250608_014315_58_4001',
-}
-
-SITE_LABELS = {
-    'gujarat'    : 'Gujarat, India',
-    'elsalvador' : 'El Salvador',
-    'belize'     : 'Belize 1',
-    'belize2'    : 'Belize 2',
-    'australia'  : 'Australia',
-}
+# Site registry (TRANSFER_SITES, SITE_LABELS) is defined in src/config.py
+# and re-exported here for backward compatibility.
 
 
 
@@ -77,22 +63,32 @@ def _resample_to_grid(src_array, src_transform, src_crs,
 # Single-scene transfer
 # =============================================================================
 
+def _infer_gmw_reference_name(gmw_dir: str) -> str:
+    """Infer GMW version label from directory name."""
+    name = Path(gmw_dir).name.lower()
+    if '4_1' in name or 'v4' in name:
+        return 'GMW v4.1'
+    return 'GMW v3'
+
+
 def run_transfer_scene(site: str,
                        scene_id: str,
                        processed_dir: str,
                        model_path: str,
                        results_dir: str,
-                       gmw_dir: str = None) -> dict:
+                       gmw_dir: str = None,
+                       model_name: str = 'XGBoost Tuned',
+                       reference_name: str = None) -> dict:
     """
     Apply pre-trained XGBoost model to a single new scene using per-scene
     adaptive thresholds and coastal candidate mask. No retraining.
 
     Pipeline per transfer site:
-      1. Load 8-band GeoTIFF (from 01_preprocessing)
+      1. Load 6-band GeoTIFF (from 01_preprocessing)
       2. Compute spectral indices
       3. Coastal candidate mask (adaptive Otsu -- same as training)
       4. Per-scene adaptive threshold (MVI force_otsu)
-      5. Predict extent with pre-trained XGBoost model
+      5. Predict extent with pre-trained model (with REIP if available)
       6. Save extent GeoTIFF
       7. (optional) Evaluate against GMW v3
 
@@ -101,9 +97,10 @@ def run_transfer_scene(site: str,
     site          : short site key (e.g. 'gujarat')
     scene_id      : Tanager scene identifier string
     processed_dir : path to data/processed/
-    model_path    : path to saved .joblib RF model from 02_classification
+    model_path    : path to saved .joblib model from 02_classification
     results_dir   : path to outputs/results/ for threshold JSON + metrics
     gmw_dir       : path to data/gmw_v3/ (optional; skip eval if None)
+    model_name    : label used in evaluation reports and CSV output
 
     Returns
     -------
@@ -123,13 +120,15 @@ def run_transfer_scene(site: str,
     indices = compute_all_indices(data)
 
     # 2. Coastal candidate mask (adaptive Otsu per scene)
-    candidate_mask = compute_coastal_candidate_mask(data, indices)
+    candidate_mask = compute_coastal_candidate_mask(
+        data, indices, max_buffer_m=MAX_BUFFER_M
+    )
 
     # 3. Per-scene adaptive threshold (MVI uses Otsu directly)
     thresholds = apply_adaptive_threshold(
         indices, scene_id=scene_id,
         candidate_mask=candidate_mask,
-        force_otsu_indices=['MVI'],
+        force_otsu_indices=list(FORCE_OTSU_INDICES),
     )
 
     # Save thresholds
@@ -181,7 +180,7 @@ def run_transfer_scene(site: str,
         dst.write(extent_map, 1)
 
     n_mangrove = int(np.sum(extent_map == 1))
-    area_ha    = n_mangrove * 0.09   # 30m pixel = 0.09 ha
+    area_ha    = n_mangrove * PIXEL_AREA_HA   # 30m pixel = 0.09 ha
     print(f"  Extent saved   : {extent_path.name}")
     print(f"  Mangrove area  : {area_ha:,.1f} ha  ({n_mangrove:,} px)")
 
@@ -196,8 +195,9 @@ def run_transfer_scene(site: str,
         'has_reip'      : has_reip,
     }
 
-    # 7. Evaluate against GMW v3 (optional)
+    # 7. Evaluate against GMW reference (optional)
     if gmw_dir is not None:
+        ref_label = reference_name or _infer_gmw_reference_name(gmw_dir)
         gmw_path = Path(gmw_dir) / f'gmw_{site}_{scene_id}.geojson'
         if gmw_path.exists():
             gmw_raster = rasterize_gmw(
@@ -205,11 +205,13 @@ def run_transfer_scene(site: str,
                 reference_shape=(h, w),
                 transform=data['transform'],
                 crs=data['crs'],
+                reference_name=ref_label,
             )
             metrics = evaluate_against_gmw(
                 extent_map, gmw_raster,
                 eval_mask=candidate_mask,
-                model_name=f'RF ({site_label})',
+                model_name=f'{model_name} ({site_label})',
+                reference_name=ref_label,
             )
             metrics['metrics_table'].to_csv(
                 results_dir / f'gmw_eval_{site}_{scene_id}.csv', index=False
@@ -222,7 +224,7 @@ def run_transfer_scene(site: str,
                 'iou'       : metrics['IoU'],
             }
         else:
-            print(f"  GMW v3 not found : {gmw_path.name} -- skipping eval")
+            print(f"  {ref_label} not found : {gmw_path.name} -- skipping eval")
             result['metrics'] = None
 
     return result
@@ -236,17 +238,20 @@ def run_all_transfer_sites(processed_dir: str,
                             model_path: str,
                             results_dir: str,
                             gmw_dir: str = None,
-                            sites: dict = None) -> pd.DataFrame:
+                            sites: dict = None,
+                            model_name: str = 'XGBoost Tuned',
+                            reference_name: str = None) -> pd.DataFrame:
     """
     Run transfer pipeline across all (or specified) sites.
 
     Parameters
     ----------
     processed_dir : path to data/processed/
-    model_path    : path to saved .joblib RF model
+    model_path    : path to saved .joblib model
     results_dir   : path to outputs/results/
     gmw_dir       : path to data/gmw_v3/ (optional)
     sites         : dict {site_key: scene_id}; defaults to TRANSFER_SITES
+    model_name    : label used in evaluation reports and CSV output
 
     Returns
     -------
@@ -267,6 +272,8 @@ def run_all_transfer_sites(processed_dir: str,
                 model_path=model_path,
                 results_dir=results_dir,
                 gmw_dir=gmw_dir,
+                model_name=model_name,
+                reference_name=reference_name,
             )
             results.append(r)
         except Exception as e:

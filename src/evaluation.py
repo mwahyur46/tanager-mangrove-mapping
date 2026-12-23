@@ -36,16 +36,18 @@ from sklearn.metrics import (
 def rasterize_gmw(gmw_path: str,
                   reference_shape: tuple,
                   transform,
-                  crs) -> np.ndarray:
+                  crs,
+                  reference_name: str = "GMW") -> np.ndarray:
     """
-    Rasterize GMW v3 polygons onto the same grid as the prediction.
+    Rasterize Global Mangrove Watch polygons onto the same grid as the prediction.
 
     Parameters
     ----------
-    gmw_path        : path to GMW v3 geojson/shapefile
+    gmw_path        : path to GMW geojson/shapefile (v3 or v4.1)
     reference_shape : (height, width) of the prediction raster
     transform       : affine transform of the prediction raster (data['transform'])
     crs             : CRS of the prediction raster (data['crs'])
+    reference_name  : label for console logging (e.g. 'GMW v3', 'GMW v4.1')
 
     Returns
     -------
@@ -69,7 +71,7 @@ def rasterize_gmw(gmw_path: str,
         all_touched=False,
     )
 
-    print(f"  GMW v3 rasterized : {int(gmw_raster.sum()):,} mangrove px "
+    print(f"  {reference_name} rasterized : {int(gmw_raster.sum()):,} mangrove px "
           f"({100 * gmw_raster.mean():.2f}%)")
     return gmw_raster
 
@@ -81,7 +83,8 @@ def rasterize_gmw(gmw_path: str,
 def evaluate_against_gmw(extent_map: np.ndarray,
                          gmw_raster: np.ndarray,
                          eval_mask: np.ndarray = None,
-                         model_name: str = "RF") -> dict:
+                         model_name: str = "Model",
+                         reference_name: str = "GMW v3") -> dict:
     """
     Pixel-wise comparison of predicted extent against GMW v3 ground truth.
 
@@ -120,7 +123,7 @@ def evaluate_against_gmw(extent_map: np.ndarray,
     tn, fp, fn, tp = cm.ravel()
     iou = tp / max(tp + fp + fn, 1)
 
-    print(f"\n  Evaluation vs GMW v3 -- {model_name}")
+    print(f"\n  Evaluation vs {reference_name} -- {model_name}")
     print(f"  domain        : {'candidate zone' if eval_mask is not None else 'all valid'}")
     print(f"  pixels        : {valid.sum():,}")
     print(f"  -----------------------------------")
@@ -165,9 +168,11 @@ def evaluate_against_gmw(extent_map: np.ndarray,
 # =============================================================================
 
 def plot_confusion_matrix(cm: np.ndarray,
-                          model_name: str = "RF",
+                          model_name: str = "Model",
                           normalize: bool = False,
-                          save_path: str = None):
+                          save_path: str = None,
+                          show: bool = True,
+                          reference_name: str = "GMW v3"):
     """
     Plot confusion matrix with sklearn-style heatmap.
 
@@ -191,8 +196,8 @@ def plot_confusion_matrix(cm: np.ndarray,
     ax.set_xticks([0, 1]); ax.set_xticklabels(labels)
     ax.set_yticks([0, 1]); ax.set_yticklabels(labels)
     ax.set_xlabel('Predicted')
-    ax.set_ylabel('True (GMW v3)')
-    ax.set_title(f'Confusion Matrix vs GMW v3 -- {model_name}')
+    ax.set_ylabel(f'True ({reference_name})')
+    ax.set_title(f'Confusion Matrix vs {reference_name} -- {model_name}')
 
     # Annotate cells
     thresh = cm_show.max() / 2.0
@@ -209,7 +214,10 @@ def plot_confusion_matrix(cm: np.ndarray,
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         print(f"  Saved : {save_path}")
-    plt.show()
+    if show:
+        plt.show()
+    else:
+        plt.close(fig)
 
 
 # =============================================================================
@@ -246,7 +254,8 @@ def plot_agreement_map(extent_map: np.ndarray,
                        gmw_raster: np.ndarray,
                        eval_mask: np.ndarray = None,
                        site: str = "",
-                       save_path: str = None):
+                       save_path: str = None,
+                       show: bool = True):
     """
     Commission-omission error map: TP (correct), FP (commission), FN (omission).
 
@@ -281,4 +290,7 @@ def plot_agreement_map(extent_map: np.ndarray,
     if save_path:
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
         print(f"  Saved : {save_path}")
-    plt.show()
+    if show:
+        plt.show()
+    else:
+        plt.close(fig)

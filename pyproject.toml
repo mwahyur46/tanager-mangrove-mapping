@@ -1,0 +1,50 @@
+[project]
+name = "tanager-mangrove-mapping"
+version = "1.0.0"
+description = "Transferable mangrove extent mapping from Planet Tanager-1 hyperspectral imagery using adaptive spectral thresholds and pseudo-labels."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Muhammad Wahyu Ramadhan", email = "mwahyur46@gmail.com" },
+]
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "matplotlib",
+    "seaborn",
+    "scikit-learn",
+    "scikit-image",
+    "xgboost",
+    "shap",
+    "openpyxl",
+    "python-dotenv",
+    "h5py",
+    "rasterio",
+    "geopandas",
+    "shapely",
+    "pyproj",
+    "joblib",
+    "tqdm",
+    "contextily",
+    "affine",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]

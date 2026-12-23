@@ -97,8 +97,8 @@ def build_feature_matrix(indices: dict,
     indices        : dict of 2D index arrays (the 8 spectral indices)
     labels         : 2D pseudo-label array from generate_pseudo_labels()
     extra_features : optional dict of {name: 2D array} of additional per-pixel
-                     diagnostic features (e.g. {'AbsDepth1640': depth_array}
-                     from continuum.absorption_depth_1640()). Each array must
+                     diagnostic features (e.g. {'REIP': reip_array}
+                     from preprocessing.compute_reip()). Each array must
                      match the index array shape. Pixels where an extra feature
                      is NaN are dropped from the matrix to keep rows complete.
 
@@ -172,7 +172,7 @@ def train_random_forest(X_train: np.ndarray, y_train: np.ndarray,
                         n_estimators: int = 200,
                         random_state: int = 42) -> RandomForestClassifier:
     """
-    Train Random Forest classifier (primary model).
+    Train Random Forest classifier (comparison baseline).
     Uses class_weight='balanced' to handle mangrove class minority.
     """
     rf = RandomForestClassifier(
@@ -190,8 +190,8 @@ def train_random_forest(X_train: np.ndarray, y_train: np.ndarray,
 def train_xgboost(X_train: np.ndarray, y_train: np.ndarray,
                   random_state: int = 42) -> XGBClassifier:
     """
-    Train XGBoost classifier (comparison model).
-    scale_pos_weight compensates for mangrove class minority.
+    Train XGBoost classifier (baseline configuration; primary model uses
+    tune_xgboost()). scale_pos_weight compensates for mangrove class minority.
     """
     n_neg = int(np.sum(y_train == 0))
     n_pos = int(np.sum(y_train == 1))
@@ -298,6 +298,11 @@ def predict_extent(model, indices: dict,
     feature_arrays = [indices[f] for f in indices.keys()]
     if extra_features:
         for name, arr in extra_features.items():
+            if arr.shape != original_shape:
+                raise ValueError(
+                    f"extra_feature '{name}' shape {arr.shape} != "
+                    f"original_shape {original_shape}"
+                )
             feature_arrays.append(arr)
 
     h, w = original_shape

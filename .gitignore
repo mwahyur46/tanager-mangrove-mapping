@@ -16,7 +16,6 @@ build/
 .venv/
 env/
 venv/
-.env.example
 
 # Data (large files - use README_data.md for download instructions)
 data/raw/
@@ -36,6 +35,7 @@ outputs/vector/*.gpkg
 
 # Validation reference (archived on Zenodo)
 data/gmw_v3/*.geojson
+data/gmwv_4_1/*.geojson
 
 # OS
 .DS_Store
