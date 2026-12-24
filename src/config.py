@@ -7,6 +7,7 @@ scripts, and src modules.
 """
 
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 from typing import Optional, Union
@@ -100,6 +101,8 @@ class ProjectPaths:
     """Standardized directory layout for data and outputs."""
 
     root: Path
+    config_dir: Path
+    config_file: Path
     data_raw: Path
     data_processed: Path
     data_processed_s2eq: Path
@@ -117,6 +120,8 @@ class ProjectPaths:
         base = get_project_root(root)
         return cls(
             root=base,
+            config_dir=base / 'config',
+            config_file=base / 'config' / 'config.json',
             data_raw=base / 'data' / 'raw',
             data_processed=base / 'data' / 'processed',
             data_processed_s2eq=base / 'data' / 'processed_s2eq',
@@ -183,3 +188,89 @@ class ProjectPaths:
     def gmw_eval_path(self, site: str, scene_id: Optional[str] = None) -> Path:
         sid = scene_id or SCENES[site]
         return self.outputs_results / f'gmw_eval_{site}_{sid}.csv'
+
+    def aoi_path(self, site: str, scene_id: Optional[str] = None) -> Path:
+        sid = scene_id or SCENES[site]
+        direct = self.data_aoi / f'aoi_{site}_{sid}.geojson'
+        if direct.exists():
+            return direct
+        matches = sorted(self.data_aoi.glob(f'aoi_*_{sid}.geojson'))
+        return matches[0] if matches else direct
+
+    def scene_footprint_path(self, site: str, scene_id: Optional[str] = None) -> Path:
+        """Return raw Tanager-1 scene extent shapefile in data/raw/shp_scene_tanager/."""
+        sid = scene_id or SCENES[site]
+        shp_dir = self.data_raw / 'shp_scene_tanager'
+        direct = shp_dir / f'{site}_{sid}.shp'
+        if direct.exists():
+            return direct
+        matches = sorted(shp_dir.glob(f'*_{sid}.shp'))
+        if matches:
+            return matches[0]
+        return self.aoi_path(site, sid)
+
+    def vector_extent_path(self, site: str, scene_id: Optional[str] = None) -> Path:
+        sid = scene_id or SCENES[site]
+        return self.outputs_vector / f'mangrove_extent_{site}_{sid}.gpkg'
+
+    def s2eq_extent_path(self, site: str, scene_id: Optional[str] = None) -> Path:
+        sid = scene_id or SCENES[site]
+        return self.data_processed_s2eq / f'extent_mangrove_s2eq_{site}_{sid}.tif'
+
+    def s2eq_candidate_path(self, site: str, scene_id: Optional[str] = None) -> Path:
+        sid = scene_id or SCENES[site]
+        return self.data_processed_s2eq / f'candidate_s2eq_{site}_{sid}.tif'
+
+
+# =============================================================================
+# Local Configuration & Credentials (config/config.json)
+# =============================================================================
+
+_PLACEHOLDER_TOKENS = {
+    '',
+    'YOUR_MAPBOX_PUBLIC_TOKEN',
+    'YOUR_MAPBOX_TOKEN',
+}
+
+
+def load_config(root: Optional[Union[str, Path]] = None) -> dict:
+    """Load the project JSON config from ``config/config.json`` if present."""
+    cfg_path = ProjectPaths.from_root(root).config_file
+    if not cfg_path.exists():
+        return {}
+    try:
+        with open(cfg_path, encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f'  [WARNING] Failed to read {cfg_path}: {exc}')
+        return {}
+
+
+def load_mapbox_token(root: Optional[Union[str, Path]] = None) -> str:
+    """
+    Resolve the Mapbox public access token.
+
+    Resolution priority:
+      1. ``config/config.json`` key ``"mapbox_token"`` (primary).
+      2. ``MAPBOX_TOKEN`` environment variable.
+      3. Google Colab Secrets (``MAPBOX_TOKEN``), when running in Colab.
+    """
+    token = str(load_config(root).get('mapbox_token', '')).strip()
+    if token not in _PLACEHOLDER_TOKENS:
+        return token
+
+    env_token = os.environ.get('MAPBOX_TOKEN', '').strip()
+    if env_token not in _PLACEHOLDER_TOKENS:
+        return env_token
+
+    if 'COLAB_RELEASE_TAG' in os.environ:
+        try:
+            from google.colab import userdata
+            colab_token = str(userdata.get('MAPBOX_TOKEN') or '').strip()
+            if colab_token not in _PLACEHOLDER_TOKENS:
+                return colab_token
+        except Exception:
+            pass
+
+    return ''

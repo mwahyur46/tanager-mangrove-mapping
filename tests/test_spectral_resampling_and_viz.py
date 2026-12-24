@@ -1,16 +1,22 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 import pyproj
+import rasterio
 from rasterio.crs import CRS
 from rasterio.transform import Affine
 
 import run_03
-from src.spatial_viz import reproject_array_to_4326
+from src.spatial_viz import get_mapbox_provider, reproject_array_to_4326
 from src.spectral_resampling import (
     S2_TARGET_BANDS,
+    SCENARIO_B_BAND_ORDER,
     compute_scenario_b_indices,
+    load_scenario_b_indices,
     resample_hyperspectral_to_s2,
+    write_scenario_b_outputs,
 )
 
 
@@ -45,6 +51,27 @@ class TestSpectralResamplingAndViz(unittest.TestCase):
             self.assertEqual(arr.dtype, np.float32)
             self.assertTrue(np.all(np.isfinite(arr)))
 
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            ref_tif = tmp / 'ref_bands.tif'
+            crs_utm = CRS.from_wkt(pyproj.CRS.from_epsg(32650).to_wkt())
+            transform = Affine(30.0, 0.0, 560000.0, 0.0, -30.0, 55000.0)
+            with rasterio.open(
+                ref_tif, 'w', driver='GTiff',
+                height=h, width=w, count=1, dtype='float32',
+                crs=crs_utm, transform=transform,
+            ) as dst:
+                dst.write(np.zeros((h, w), dtype=np.float32), 1)
+
+            out_path = write_scenario_b_outputs(
+                indices_b, reference_tif=ref_tif, out_dir=tmp, site_key='test_site'
+            )
+            loaded, meta = load_scenario_b_indices(out_path)
+            self.assertEqual(list(loaded.keys()), list(SCENARIO_B_BAND_ORDER))
+            self.assertEqual(meta['shape'], (h, w))
+            for name in SCENARIO_B_BAND_ORDER:
+                np.testing.assert_allclose(loaded[name], indices_b[name], rtol=1e-6)
+
     def test_reproject_array_to_4326_from_utm(self):
         crs_utm = CRS.from_wkt(pyproj.CRS.from_epsg(32650).to_wkt())
         transform = Affine(30.0, 0.0, 560000.0, 0.0, -30.0, 55000.0)
@@ -66,6 +93,13 @@ class TestSpectralResamplingAndViz(unittest.TestCase):
         self.assertEqual(args.sites, ['australia', 'elsalvador'])
         self.assertTrue(args.no_plot)
         self.assertEqual(args.model_name, 'XGBoost')
+
+    def test_get_mapbox_provider(self):
+        provider = get_mapbox_provider(mapbox_token='pk.dummy_token', style='light-v11')
+        self.assertIsNotNone(provider)
+        url = provider.build_url(x=1, y=2, z=3) if hasattr(provider, 'build_url') else str(provider)
+        self.assertIn('api.mapbox.com/styles/v1/mapbox/light-v11/tiles/256', url)
+        self.assertIn('pk.dummy_token', url)
 
 
 if __name__ == '__main__':

@@ -19,4 +19,6 @@ pyproj
 joblib
 tqdm
 contextily
+xyzservices
+cartopy
 affine

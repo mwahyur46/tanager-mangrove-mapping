@@ -11,11 +11,12 @@ build/
 .ipynb_checkpoints/
 *.ipynb_checkpoints
 
-# Environment
+# Environment & secrets
 .env
 .venv/
 env/
 venv/
+config/
 
 # Data (large files - use README_data.md for download instructions)
 data/raw/
@@ -51,6 +52,7 @@ notebooks/journal/
 
 # Competition submission and archive (not part of repo structure)
 paper/
+checkpoint_notes.md
 zenodo_upload/
 tanager-mangrove-mapping-data.zip
 outputs/figures/old/
@@ -64,4 +66,5 @@ CLAUDE_v0.md
 GEMINI.md
 .agents/
 references/
+reference_code/
 docs/2026_Zhao et al.,_Spatiotemporal controls on soil organic carbon stocks in subtropical grazing lands- An uncertainty-aware digital soil mapping approach.pdf

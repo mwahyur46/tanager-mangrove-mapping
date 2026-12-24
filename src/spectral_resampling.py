@@ -45,6 +45,10 @@ S2_TARGET_BANDS = {
 }
 
 # Mapping: band name -> SRF column name in ESA XLSX
+SCENARIO_B_BAND_ORDER = (
+    'NDVI', 'MNDWI', 'NDMI', 'CMRI', 'NDRE', 'SAVI', 'MVI', 'EMI'
+)
+
 _SRF_COL = {
     'S2A': {
         'green'   : 'S2A_SR_AV_B3',
@@ -278,7 +282,7 @@ def write_scenario_b_outputs(indices_dict, reference_tif, out_dir, site_key):
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f'{site_key}_s2eq_indices.tif'
 
-    band_order = ['NDVI', 'MNDWI', 'NDMI', 'CMRI', 'NDRE', 'SAVI', 'MVI', 'EMI']
+    band_order = list(SCENARIO_B_BAND_ORDER)
 
     with rasterio.open(reference_tif) as ref:
         profile = ref.profile.copy()
@@ -303,3 +307,49 @@ def write_scenario_b_outputs(indices_dict, reference_tif, out_dir, site_key):
 
     print(f'  Scenario B output : {out_path.name}')
     print(f'  Bands (in order)  : {band_order}')
+    return str(out_path)
+
+
+def load_scenario_b_indices(s2eq_tif_path):
+    """
+    Load a Scenario B multi-band GeoTIFF written by write_scenario_b_outputs().
+
+    Uses band descriptions when present and falls back to SCENARIO_B_BAND_ORDER
+    for 8-band files, ensuring feature ordering always matches Scenario B.
+
+    Parameters
+    ----------
+    s2eq_tif_path : str or Path
+        Path to `{site_key}_s2eq_indices.tif`.
+
+    Returns
+    -------
+    tuple of (indices_dict, meta_dict)
+        indices_dict : dict mapping index name -> 2D float32 ndarray
+        meta_dict    : {'crs': ..., 'transform': ..., 'shape': (h, w)}
+    """
+    s2eq_tif_path = Path(s2eq_tif_path)
+    if not s2eq_tif_path.exists():
+        raise FileNotFoundError(f'Scenario B GeoTIFF not found: {s2eq_tif_path}')
+
+    with rasterio.open(s2eq_tif_path) as src:
+        descriptions = list(src.descriptions)
+        if any(d is None for d in descriptions):
+            if src.count != len(SCENARIO_B_BAND_ORDER):
+                raise ValueError(
+                    f'Expected {len(SCENARIO_B_BAND_ORDER)} bands in '
+                    f'{s2eq_tif_path.name}, found {src.count} without descriptions.'
+                )
+            band_names = list(SCENARIO_B_BAND_ORDER)
+        else:
+            band_names = descriptions
+
+        arr = src.read().astype(np.float32)
+        meta = {
+            'crs'      : src.crs,
+            'transform': src.transform,
+            'shape'    : (src.height, src.width),
+        }
+
+    indices = {name: arr[i] for i, name in enumerate(band_names)}
+    return indices, meta

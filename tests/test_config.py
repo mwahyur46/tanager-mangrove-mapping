@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -16,6 +17,8 @@ from src.config import (
     TRAIN_SITE,
     TRANSFER_SITES,
     get_project_root,
+    load_config,
+    load_mapbox_token,
 )
 from src import transferability
 
@@ -89,6 +92,30 @@ class TestConfig(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 paths.gmw_dir('v99')
+
+    def test_load_config_and_mapbox_token(self):
+        old_env = os.environ.pop('MAPBOX_TOKEN', None)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                cfg_dir = Path(tmp) / 'config'
+                cfg_dir.mkdir()
+                # Placeholder token is ignored
+                (cfg_dir / 'config.json').write_text(
+                    json.dumps({'mapbox_token': 'YOUR_MAPBOX_PUBLIC_TOKEN'}),
+                    encoding='utf-8',
+                )
+                self.assertEqual(load_mapbox_token(tmp), '')
+
+                # Real token is loaded from config/config.json
+                (cfg_dir / 'config.json').write_text(
+                    json.dumps({'mapbox_token': 'pk.test_token_123'}),
+                    encoding='utf-8',
+                )
+                self.assertEqual(load_config(tmp)['mapbox_token'], 'pk.test_token_123')
+                self.assertEqual(load_mapbox_token(tmp), 'pk.test_token_123')
+        finally:
+            if old_env is not None:
+                os.environ['MAPBOX_TOKEN'] = old_env
 
 
 if __name__ == '__main__':

@@ -33,7 +33,7 @@ from src.config import (
     TRAIN_SITE,
     TRANSFER_SITES,
 )
-from src.spatial_viz import format_map_axes, reproject_raster_to_4326
+from src.spatial_viz import add_basemap, format_map_axes, reproject_raster_to_4326
 from src.transferability import run_all_transfer_sites
 
 
@@ -145,6 +145,11 @@ def plot_multi_site_extent(
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap
+    import numpy as np
+
+    cmap_mangrove = ListedColormap(['#2ca02c'])
+    cmap_mangrove.set_bad(alpha=0)
 
     all_sites = [(TRAIN_SITE, TRAIN_SCENE_ID)] + list(sites.items())
     n_sites = len(all_sites)
@@ -166,8 +171,17 @@ def plot_multi_site_extent(
             n_px = int((src.read(1) == 1).sum())
             img, ext = reproject_raster_to_4326(src)
 
-        ax.imshow(img == 1, extent=ext, origin='upper', cmap='Greens')
+        mangrove_masked = np.ma.masked_where(img != 1, img)
+        ax.imshow(
+            mangrove_masked,
+            extent=ext,
+            origin='upper',
+            cmap=cmap_mangrove,
+            interpolation='none',
+            zorder=2,
+        )
         ax.set_aspect('equal')
+        add_basemap(ax, root=paths.root)
         ax.set_title(f'{ALL_SITE_LABELS[site]}\n({n_px:,} px)')
         format_map_axes(ax, fontsize=9)
 
