@@ -72,6 +72,21 @@ class TestSpectralResamplingAndViz(unittest.TestCase):
             for name in SCENARIO_B_BAND_ORDER:
                 np.testing.assert_allclose(loaded[name], indices_b[name], rtol=1e-6)
 
+            # Fallback when reference_tif does not exist yet
+            missing_ref = tmp / 'missing_bands.tif'
+            out_fb = write_scenario_b_outputs(
+                indices_b,
+                reference_tif=missing_ref,
+                out_dir=tmp,
+                site_key='test_site_fb',
+                reference_meta={'crs': crs_utm, 'transform': transform},
+            )
+            loaded_fb, meta_fb = load_scenario_b_indices(out_fb)
+            self.assertEqual(meta_fb['shape'], (h, w))
+            self.assertEqual(meta_fb['transform'], transform)
+            for name in SCENARIO_B_BAND_ORDER:
+                np.testing.assert_allclose(loaded_fb[name], indices_b[name], rtol=1e-6)
+
     def test_reproject_array_to_4326_from_utm(self):
         crs_utm = CRS.from_wkt(pyproj.CRS.from_epsg(32650).to_wkt())
         transform = Affine(30.0, 0.0, 560000.0, 0.0, -30.0, 55000.0)

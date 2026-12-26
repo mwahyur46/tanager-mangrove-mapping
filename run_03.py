@@ -88,13 +88,21 @@ def build_accuracy_comparison(
     paths: ProjectPaths,
     summary_df: pd.DataFrame,
     model_key: str,
+    gmw_version: str = DEFAULT_GMW_VERSION,
 ) -> pd.DataFrame:
     """Combine Sangatta training baseline with transfer site metrics."""
     rows = []
 
+    gmw_tag = gmw_version.replace('.', '_')
+    versioned_eval = paths.outputs_results / f'gmw_{gmw_tag}_eval_{TRAIN_SITE}_{TRAIN_SCENE_ID}.csv'
     comp_path = paths.outputs_results / f'model_comparison_{TRAIN_SITE}_{TRAIN_SCENE_ID}.csv'
     eval_path = paths.gmw_eval_path(TRAIN_SITE, TRAIN_SCENE_ID)
-    baseline_path = comp_path if comp_path.exists() else eval_path
+    if versioned_eval.exists():
+        baseline_path = versioned_eval
+    elif comp_path.exists():
+        baseline_path = comp_path
+    else:
+        baseline_path = eval_path
 
     if baseline_path.exists():
         df_s = pd.read_csv(baseline_path)
@@ -244,7 +252,7 @@ def main(argv=None) -> int:
     summary_df.to_csv(paths.outputs_results / summary_file, index=False)
     print(f'  Saved    : {summary_file}')
 
-    pivot = build_accuracy_comparison(paths, summary_df, args.model_name)
+    pivot = build_accuracy_comparison(paths, summary_df, args.model_name, gmw_version=args.gmw_version)
     print(f'\n  Transferability accuracy -- {args.model_name} per site:')
     print(pivot.to_string(index=False))
     pivot.to_csv(paths.outputs_results / 'transferability_accuracy_comparison.csv', index=False)

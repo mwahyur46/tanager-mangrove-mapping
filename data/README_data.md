@@ -18,7 +18,13 @@ Ho Chi Minh City (`20250407_035527_47_4001`) was assessed and dropped - insuffic
 
 ## Download Instructions
 
-Scenes are distributed via the Planet Tanager Open Data Competition STAC catalog as HDF5 surface reflectance products (`ortho_sr_hdf5`). Download through the competition portal or Planet Explorer.
+Scenes are distributed via Planet's public Open STAC Google Cloud Storage bucket as HDF5 surface reflectance products (`ortho_sr_hdf5`):
+
+```
+https://storage.googleapis.com/open-cogs/planet-stac/tanager1-release2-core-imagery/ortho_sr_hdf5/{scene_id}_ortho_sr_hdf5.h5
+```
+
+Run `notebooks/00_download_data.ipynb` (supports both Google Colab and local execution with auto-resume, auto-rename to `data/raw/{site}_{scene_id}_ortho_sr_hdf5.h5`, and HDF5 integrity verification).
 
 ## Reference Datasets
 

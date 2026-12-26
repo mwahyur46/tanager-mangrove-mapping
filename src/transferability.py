@@ -216,6 +216,10 @@ def run_transfer_scene(site: str,
             metrics['metrics_table'].to_csv(
                 results_dir / f'gmw_eval_{site}_{scene_id}.csv', index=False
             )
+            gmw_tag = 'v4_1' if '4.1' in ref_label or '4_1' in ref_label else 'v3'
+            metrics['metrics_table'].to_csv(
+                results_dir / f'gmw_{gmw_tag}_eval_{site}_{scene_id}.csv', index=False
+            )
             result['metrics'] = {
                 'kappa'     : metrics['kappa'],
                 'precision' : metrics['precision'],

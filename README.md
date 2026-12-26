@@ -251,15 +251,16 @@ tanager-mangrove-mapping/
 │   ├── config.json                  # Local Mapbox access token (gitignored)
 │   └── config.example.json          # Template for local configuration (gitignored)
 ├── notebooks/
+│   ├── 00_download_data.ipynb       # Direct GCS download + auto-rename of all 6 Tanager-1 HDF5 scenes
 │   ├── 01_preprocessing.ipynb       # HDF5 inspection, band extraction, indices, adaptive threshold, REIP
 │   ├── 02_classification.ipynb      # Pseudo-labels, XGBoost training + tuning, GMW evaluation
 │   ├── 02b_model_interpretation.ipynb # CV SHAP heatmap, beeswarm, and mean absolute SHAP bar
 │   ├── 03_transferability.ipynb     # Zero-shot transfer to 5 scenes, accuracy summary table
 │   ├── 04_map_visualization.ipynb   # Dedicated 300 dpi map layout notebook (multi-zoom, extent, agreement)
 │   └── journal/                     # Scenario B ablation (journal publication only, gitignored)
-│       ├── 01b_multispectral_equivalent.ipynb
-│       ├── 02b_classification.ipynb
-│       └── 03b_transferability.ipynb
+│       ├── B1_s2eq_preprocessing.ipynb
+│       ├── B2_s2eq_classification.ipynb
+│       └── B3_s2eq_transferability.ipynb
 ├── src/
 │   ├── config.py                    # Centralized site registries, constants, path and config.json resolution
 │   ├── preprocessing.py             # HDF5 I/O, GeoTIFF conversion, indices, adaptive threshold, REIP

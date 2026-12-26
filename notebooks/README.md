@@ -1,6 +1,6 @@
 # Notebooks
 
-Competition pipeline notebooks for mangrove extent mapping from Planet Tanager-1 hyperspectral imagery.
+Pipeline notebooks for mangrove extent mapping from Planet Tanager-1 hyperspectral imagery.
 Run in order - each stage depends on outputs from the previous one.
 
 ---
@@ -8,32 +8,41 @@ Run in order - each stage depends on outputs from the previous one.
 ## Pipeline
 
 ```
-01_preprocessing  -->  02_classification  -->  03_transferability  -->  04_map_visualization
+00_download_data  -->  01_preprocessing  -->  02_classification  -->  03_transferability  -->  04_map_visualization
+                                                  |
+                                                  +--> 02b_model_interpretation (optional)
 ```
 
 | Notebook | Stage | Produces |
 |---|---|---|
-| `01_preprocessing.ipynb` | Band extraction, spectral indices, adaptive thresholds, coastal candidate mask | 6-band GeoTIFF, REIP raster, threshold JSON |
+| `00_download_data.ipynb` | Direct streaming download of all 6 Tanager-1 HDF5 scenes from Planet Open STAC (GCS) with auto-rename, resume, and multi-zoom verification | `data/raw/{site}_{scene_id}_ortho_sr_hdf5.h5` |
+| `01_preprocessing.ipynb` | Band extraction, spectral indices, adaptive thresholds, coastal candidate mask, REIP | 6-band GeoTIFF, candidate mask, REIP raster, threshold JSON |
 | `02_classification.ipynb` | Pseudo-label generation, XGBoost training, GMW evaluation on training site | Trained models, extent map, accuracy CSV |
 | `02b_model_interpretation.ipynb` | SHAP TreeExplainer + CV importance heatmap on the final XGBoost Tuned model | CV heatmap, beeswarm plot, mean-bar chart |
-| `03_transferability.ipynb` | Zero-shot transfer to 5 scenes across 4 sites | Per-site thresholds, accuracy CSVs, transferability summary |
+| `03_transferability.ipynb` | Zero-shot transfer to 5 scenes across 4 sites | Per-site thresholds, accuracy CSVs, extent rasters/vectors, transferability summary |
 | `04_map_visualization.ipynb` | Dedicated map layout (via `src/map_figures.py` + Mapbox basemap) | 300 dpi world overview, study area multi-zoom, GMW v4.1 reference, extent overlay, and commission-omission panels |
 
 ---
 
 ## Execution Environment
 
-Primary environment is **Google Colab** - notebooks have Colab paths hardcoded in their setup cells.
-
-For local runs, in each notebook's setup cell:
-- Comment out the Colab `ROOT` path
-- Uncomment `ROOT = Path('..').resolve()`
+All notebooks automatically detect **Google Colab** (mounting Google Drive when `COLAB_RELEASE_TAG` is set) and **local** environments via `src/config.py` (`ProjectPaths.from_root()`), with preflight dependency checks and no manual path edits required.
 
 A standalone local equivalent of NB03 is available at the repo root:
 
 ```bash
-python run_03.py
+python run_03.py --gmw-version v4.1
 ```
+
+---
+
+## Feature Design Rationale: Why Targeted Narrowband Indices + REIP Instead of All 426 Bands?
+
+Although Planet Tanager-1 provides 426 contiguous VSWIR bands (380-2500 nm), this pipeline intentionally extracts a compact 9-feature physics-based stack (8 narrowband spectral indices from 6 targeted wavelengths plus the continuous Red-Edge Inflection Point, REIP, derived across 670-760 nm) rather than feeding all 426 raw reflectance bands into the classifier:
+
+1. **Zero-shot cross-biome transferability over single-site overfitting:** Training a high-dimensional classifier on all 426 raw bands (or site-fitted PCA/PLS components) from a single anchor scene (Sangatta, Kalimantan) causes the model to overfit site-specific artifacts - residual atmospheric correction differences, local mangrove species composition, substrate/mudflat reflectance, and acquisition solar geometry - degrading zero-shot generalization on unseen continents without retraining.
+2. **Illumination invariance and physical interpretability:** Normalized spectral ratios and red-edge derivative features are largely invariant to multiplicative gain/illumination shifts across latitudes and seasons, keeping the pipeline transparent, lightweight, and reproducible in new coastal regions without local ground-truth labels.
+3. **Empirically verified hyperspectral gain:** Controlled Sentinel-2A Spectral Response Function (SRF) ablation (`notebooks/journal/B1`-`B3`) confirms that Tanager narrowband extraction plus continuous-spectrum REIP (Scenario A, 9 features) outperforms an otherwise identical broadband multispectral-equivalent stack (Scenario B, 8 features) across all 6/6 study sites against GMW v4.1 (up to +0.111 Kappa / +0.086 F1 in Australia).
 
 ---
 
@@ -52,7 +61,7 @@ python run_03.py
 
 ## Notes
 
-- GMW v3 is used for validation only - never as training input or threshold input.
+- GMW v4.1 (2025, primary) and GMW v3 (2020, legacy sensitivity) are used for validation only - never as training input or threshold input.
 - Primary classifier is XGBoost Tuned. Random Forest is a comparison baseline.
 - `MVI` always uses Otsu thresholding (`force_otsu_indices=['MVI']`), never bimodal valley detection.
-- The `journal/` subfolder contains experimental notebooks that are not part of this competition submission.
+- The `journal/` subfolder (`B1_s2eq_preprocessing.ipynb`, `B2_s2eq_classification.ipynb`, `B3_s2eq_transferability.ipynb`) contains journal ablation notebooks (gitignored).
