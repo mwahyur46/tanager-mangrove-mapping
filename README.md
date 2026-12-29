@@ -257,14 +257,12 @@ tanager-mangrove-mapping/
 │   ├── 02b_model_interpretation.ipynb # CV SHAP heatmap, beeswarm, and mean absolute SHAP bar
 │   ├── 03_transferability.ipynb     # Zero-shot transfer to 5 scenes, accuracy summary table
 │   ├── 04_map_visualization.ipynb   # Dedicated 300 dpi map layout notebook (multi-zoom, extent, agreement)
-│   └── journal/                     # Journal ablations in linear execution order (gitignored)
-│       ├── 01_s2eq_preprocessing.ipynb
-│       ├── 02_s2eq_classification.ipynb
-│       ├── 03_s2eq_transferability.ipynb
-│       ├── 04_adaptive_threshold_ablation.ipynb
-│       ├── 05_domain_shift_calibration.ipynb
-│       ├── 06_feature_dimensionality_ablation.ipynb
-│       └── 07_gem15_coastal_constraint_sensitivity.ipynb
+│   └── journal/                     # Native Tanager-1 journal ablations in linear order (gitignored)
+│       ├── 01_adaptive_threshold_ablation.ipynb
+│       ├── 02_domain_shift_calibration.ipynb
+│       ├── 03_feature_dimensionality_ablation.ipynb
+│       ├── 04_gem15_coastal_constraint_sensitivity.ipynb
+│       └── archive_s2eq/            # Archived optional S2A SRF comparison notebooks (01-03)
 ├── src/
 │   ├── config.py                    # Centralized site registries, constants, path and config.json resolution
 │   ├── preprocessing.py             # HDF5 I/O, GeoTIFF conversion, indices, adaptive threshold, REIP
