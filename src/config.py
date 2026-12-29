@@ -110,6 +110,7 @@ class ProjectPaths:
     data_gmw_v4: Path
     data_aoi: Path
     data_srf: Path
+    data_dem_gem15: Path
     outputs_models: Path
     outputs_results: Path
     outputs_figures: Path
@@ -129,6 +130,7 @@ class ProjectPaths:
             data_gmw_v4=base / 'data' / 'gmwv_4_1',
             data_aoi=base / 'data' / 'aoi',
             data_srf=base / 'data' / 'sentinel2_srf',
+            data_dem_gem15=base / 'data' / 'dem_gem15',
             outputs_models=base / 'outputs' / 'models',
             outputs_results=base / 'outputs' / 'results',
             outputs_figures=base / 'outputs' / 'figures',
@@ -220,6 +222,18 @@ class ProjectPaths:
     def s2eq_candidate_path(self, site: str, scene_id: Optional[str] = None) -> Path:
         sid = scene_id or SCENES[site]
         return self.data_processed_s2eq / f'candidate_s2eq_{site}_{sid}.tif'
+
+    def gem15_dtm_path(self, site: str, scene_id: Optional[str] = None) -> Path:
+        sid = scene_id or SCENES[site]
+        return self.data_dem_gem15 / f'gem15_{site}_{sid}_dtm.tif'
+
+    def gem15_dsm_path(self, site: str, scene_id: Optional[str] = None) -> Path:
+        sid = scene_id or SCENES[site]
+        return self.data_dem_gem15 / f'gem15_{site}_{sid}_dsm.tif'
+
+    def glo30_dem_path(self, site: str, scene_id: Optional[str] = None) -> Path:
+        sid = scene_id or SCENES[site]
+        return self.data_dem_gem15 / f'glo30_{site}_{sid}_dem.tif'
 
 
 # =============================================================================
