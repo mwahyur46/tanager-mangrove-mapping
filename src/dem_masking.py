@@ -1,16 +1,21 @@
 # =============================================================================
 # dem_masking.py
-# Coastal spatial-constraint sensitivity analysis using Google GEM-15 v1.1
-# (15 m bare-earth DTM) for Step 4 journal ablation (notebooks/journal/).
+# Topographic spatial-constraint sensitivity analysis using Google GEM-15 v1.1
+# (15 m bare-earth DTM) for Objective 2B (Topographic Spatial Enhancement)
+# (notebooks/journal/03_gem15_coastal_constraint_sensitivity.ipynb).
 #
 # Strict scientific guardrails:
-#   - 100% unsupervised / reference-free: GMW v4.1 (or v3) is NEVER used for
-#     datum estimation, void filling, elevation/slope gating, or connectivity.
-#   - Strictly topographic extent prior: only bare-earth DTM + terrain slope
-#     enter spatial masking. DSM is downloaded solely for Pre-Flight QA
-#     (verifying bare-earth canopy penetration) and CHM (DSM - DTM) is NEVER
+#   - 100% unsupervised / reference-free: GMW v4.1 (validation-only) is NEVER
+#     used for datum estimation, void filling, elevation/slope gating, or
+#     hydrological connectivity.
+#   - Spatial mask vs classifier feature separation: bare-earth DTM + terrain
+#     slope strictly constrain spatial mapping extent and are NEVER used as
+#     XGBoost input features. DSM is downloaded solely for Pre-Flight QA
+#     (verifying bare-earth canopy penetration); CHM (DSM - DTM) is NEVER
 #     passed into masks or classifiers.
-#   - Locked competition baseline (src/preprocessing.py) is preserved unchanged.
+#   - Copernicus GLO-30 DSM (V2d, V2e) is included strictly as a negative-
+#     control comparison demonstrating bare-earth DTM necessity.
+#   - Objective 1 baseline masking (src/preprocessing.py) is preserved unchanged.
 #
 # Dataset reference:
 #   Google GEM-15 v1.1 (15 m global bare-earth DTM fusing sub-meter stereo
@@ -711,8 +716,9 @@ def evaluate_dual_domain(extent_map: np.ndarray,
                          valid_scene_mask: Optional[np.ndarray] = None) -> dict:
     """
     Evaluate a binary predicted extent map (1/0/-1) against independent GMW
-    validation polygons on BOTH:
-      1. Candidate-zone domain (directly comparable to Steps 0-3).
+    validation polygons on BOTH distinct evaluation domains:
+      1. Candidate-zone domain (directly comparable to Objective 1 & 2A
+         candidate-zone benchmarks; never interchangeable with full-scene).
       2. Full-scene valid domain (apples-to-apples comparison across different
          candidate mask geometries, plus GMW spatial coverage %).
     """

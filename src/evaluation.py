@@ -1,13 +1,14 @@
 # =============================================================================
 # evaluation.py
-# Independent evaluation of predicted mangrove extent against GMW v3 ground truth
+# Independent validation of predicted mangrove extent against GMW (validation-only)
 # =============================================================================
 #
 # Why a separate module:
 #   evaluate_model() in classification.py evaluates against the PSEUDO-LABEL
 #   test split, which is circular (MVI/NDMI are both feature and label source).
-#   This module evaluates the predicted extent map against GMW v3, an
-#   INDEPENDENT reference never used in training. This is the real accuracy.
+#   This module evaluates the predicted extent map against Global Mangrove Watch
+#   (GMW v4.1, 2025 primary; validation-only, never used in training, masking,
+#   thresholding, or calibration).
 #
 # Required imports (already standard in the environment):
 #   geopandas, rasterio, numpy, pandas, matplotlib, scikit-learn
@@ -30,7 +31,7 @@ from sklearn.metrics import (
 
 
 # =============================================================================
-# 1. Rasterize GMW v3 to match prediction grid
+# 1. Rasterize GMW polygons to match prediction grid
 # =============================================================================
 
 def rasterize_gmw(gmw_path: str,
@@ -77,8 +78,59 @@ def rasterize_gmw(gmw_path: str,
 
 
 # =============================================================================
-# 2. Evaluate predicted extent against GMW v3
+# 2. Evaluate predicted extent against GMW (validation-only)
 # =============================================================================
+
+def compute_binary_metrics(extent_map: np.ndarray,
+                           gmw_raster: np.ndarray,
+                           eval_mask: np.ndarray = None,
+                           include_gmw_count: bool = True) -> dict:
+    """
+    Quiet pixel-wise binary evaluation against independent GMW reference.
+
+    Shared helper across journal ablation notebooks (Objectives 2A and 3) to
+    avoid duplicating metric logic while preserving identical confusion-matrix
+    definitions.
+
+    Parameters
+    ----------
+    extent_map        : 2D array (1=mangrove, 0=non-mangrove, -1=invalid)
+    gmw_raster        : 2D array from rasterize_gmw() (1=mangrove, 0=non)
+    eval_mask         : optional 2D bool array restricting evaluation domain
+                        (pass candidate_mask for candidate-zone evaluation;
+                        pass None for full-scene valid evaluation).
+    include_gmw_count : include ``n_gmw_px`` in the returned dictionary.
+
+    Returns
+    -------
+    dict with keys: n_eval_px, n_pred_px, [n_gmw_px], OA, Kappa,
+                    Precision, Recall, F1, IoU
+    """
+    valid = (extent_map != -1)
+    if eval_mask is not None:
+        valid = valid & eval_mask
+
+    y_pred = (extent_map[valid] == 1).astype(np.int8)
+    y_true = (gmw_raster[valid] == 1).astype(np.int8)
+    cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
+    tn, fp, fn, tp = cm.ravel()
+
+    out = {
+        'n_eval_px': int(valid.sum()),
+        'n_pred_px': int(y_pred.sum()),
+    }
+    if include_gmw_count:
+        out['n_gmw_px'] = int(y_true.sum())
+    out.update({
+        'OA': float(accuracy_score(y_true, y_pred)) if len(y_true) else float('nan'),
+        'Kappa': float(cohen_kappa_score(y_true, y_pred)) if len(y_true) else float('nan'),
+        'Precision': float(precision_score(y_true, y_pred, zero_division=0)),
+        'Recall': float(recall_score(y_true, y_pred, zero_division=0)),
+        'F1': float(f1_score(y_true, y_pred, zero_division=0)),
+        'IoU': float(tp / max(tp + fp + fn, 1)),
+    })
+    return out
+
 
 def evaluate_against_gmw(extent_map: np.ndarray,
                          gmw_raster: np.ndarray,
@@ -86,17 +138,18 @@ def evaluate_against_gmw(extent_map: np.ndarray,
                          model_name: str = "Model",
                          reference_name: str = "GMW v3") -> dict:
     """
-    Pixel-wise comparison of predicted extent against GMW v3 ground truth.
+    Pixel-wise comparison of predicted extent against independent GMW reference.
 
     Parameters
     ----------
     extent_map : 2D array from predict_extent() (1=mangrove, 0=non, -1=invalid)
     gmw_raster : 2D array from rasterize_gmw() (1=mangrove, 0=non)
     eval_mask  : optional 2D bool array limiting evaluation domain.
-                 RECOMMENDED: pass candidate_mask so evaluation is fair
-                 (comparing only where the model was allowed to predict).
-                 If None, evaluates over all valid (non -1) pixels.
+                 Pass candidate_mask for candidate-zone evaluation, or None for
+                 full-scene valid evaluation. Keep both domains distinct.
     model_name : label for printout
+    reference_name : label for printout (pass 'GMW v4.1' for primary journal runs;
+                     legacy default retained for backward compatibility)
 
     Returns
     -------

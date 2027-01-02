@@ -1,12 +1,24 @@
 # =============================================================================
 # domain_calibration.py
-# Reference-free spectral domain-shift detection and cross-domain transfer
-# calibration methods for Step 2 journal ablation (notebooks/journal/).
+# Reference-free OOD detection (mean_SWD) and classification strategy selection
+# methods for Objective 2A (Spectral Enhancement) ablation experiments
+# (notebooks/journal/02_domain_shift_calibration.ipynb).
+#
+# Methodological distinctions (preserved strictly):
+#   - OOD detection (mean_SWD > 2.0) is a strategy-selection mechanism, NOT a
+#     direct spectral domain-shift correction or domain adaptation by itself.
+#   - S9_ood_gated_M6_centered is an OOD-gated hybrid strategy (NOT purely
+#     zero-shot): in-domain scenes (mean_SWD <= 2.0) train a local XGBoost on
+#     high-confidence 2D-GMM (M6, P >= 0.8 / P <= 0.2) target pseudo-labels,
+#     whereas OOD scenes (mean_SWD > 2.0) apply the threshold-centered anchor
+#     XGBoost (S1) using baseline M0 thresholds.
+#   - KDE (M1_kde_ndmi) is tested as an alternative strategy in S4, S5, and S7,
+#     and is NOT part of the final S9 hybrid configuration.
 #
 # Strict scientific guardrail:
-#   Every detector, alignment transform, and local self-calibration routine
-#   in this module is 100% unsupervised / reference-free. GMW v4.1 (or v3)
-#   is NEVER accessed or used for gating, alignment, or self-training.
+#   Every detector, alignment transform, and local self-training routine in
+#   this module is 100% unsupervised / reference-free. GMW v4.1 (validation-
+#   only) is NEVER accessed or used for gating, alignment, or self-training.
 # =============================================================================
 
 import numpy as np
@@ -310,7 +322,7 @@ def fuse_anchor_and_local_probabilities(p_anchor: np.ndarray,
 
 
 # =============================================================================
-# 4. Step 2 Calibration Strategy Registry
+# 4. Objective 2A Strategy-Selection & Calibration Registry (S0-S9)
 # =============================================================================
 
 CALIBRATION_METHODS = {

@@ -1,13 +1,22 @@
 # =============================================================================
 # threshold_ablation.py
 # Reference-free adaptive thresholding and unsupervised pseudo-labeling
-# methods for Step 1 journal ablation (notebooks/journal/).
+# methods for Objective 2A (Spectral Enhancement) ablation experiments
+# (notebooks/journal/01_adaptive_threshold_ablation.ipynb).
+#
+# Methodological notes:
+#   - Evaluates alternative 1D (KDE, Li, Kittler-Illingworth, asinh-Otsu,
+#     1D-GMM) and multivariate (2D-GMM, 3D-GMM) thresholding strategies (M0-M9).
+#   - KDE (M1_kde_ndmi) is evaluated as an alternative 1D NDMI threshold
+#     refinement and is NOT part of the final S9 hybrid configuration.
+#   - 2D-GMM (M6_gmm2d_raw) supplies high-confidence target-scene pseudo-labels
+#     for the in-domain branch of S6 and S9 in src/domain_calibration.py.
 #
 # Strict scientific guardrail:
 #   Every method in this module is 100% unsupervised / reference-free.
-#   GMW v4.1 (or GMW v3) is NEVER read or used by any function here.
-#   The locked competition baseline (src/preprocessing.py) is preserved
-#   unchanged; this module extends it for controlled journal ablations.
+#   GMW v4.1 (validation-only) is NEVER read or used by any function here.
+#   The Objective 1 baseline (src/preprocessing.py) is preserved unchanged;
+#   this module extends it for controlled Objective 2A ablations.
 # =============================================================================
 
 import numpy as np

@@ -90,7 +90,7 @@ def run_transfer_scene(site: str,
       4. Per-scene adaptive threshold (MVI force_otsu)
       5. Predict extent with pre-trained model (with REIP if available)
       6. Save extent GeoTIFF
-      7. (optional) Evaluate against GMW v3
+      7. (optional) Evaluate against independent GMW reference (v4.1 primary, validation-only)
 
     Parameters
     ----------
@@ -99,7 +99,7 @@ def run_transfer_scene(site: str,
     processed_dir : path to data/processed/
     model_path    : path to saved .joblib model from 02_classification
     results_dir   : path to outputs/results/ for threshold JSON + metrics
-    gmw_dir       : path to data/gmw_v3/ (optional; skip eval if None)
+    gmw_dir       : path to data/gmwv_4_1/ (optional; skip eval if None)
     model_name    : label used in evaluation reports and CSV output
 
     Returns
@@ -253,7 +253,7 @@ def run_all_transfer_sites(processed_dir: str,
     processed_dir : path to data/processed/
     model_path    : path to saved .joblib model
     results_dir   : path to outputs/results/
-    gmw_dir       : path to data/gmw_v3/ (optional)
+    gmw_dir       : path to data/gmwv_4_1/ (optional; validation-only)
     sites         : dict {site_key: scene_id}; defaults to TRANSFER_SITES
     model_name    : label used in evaluation reports and CSV output
 

@@ -1,7 +1,9 @@
 # =============================================================================
 # hyperspectral_features.py
-# Scenario C physics-based VSWIR spectral-shape features and clean full-spectrum
-# / PCA extraction utilities for Step 3 journal ablation (notebooks/journal/).
+# Physics-based VSWIR spectral-shape features (Tier C) and clean full-spectrum
+# / anchor-fitted PCA extraction utilities for Objective 3 (Cross-Scenario
+# Feature-Dimensionality Comparison:
+# notebooks/journal/04_feature_dimensionality_ablation.ipynb).
 #
 # Strict scientific guardrail:
 #   - All feature extractors are purely spectral/physical (100% reference-free).
@@ -546,28 +548,37 @@ def fit_transform_anchor_pca(X_anchor: np.ndarray,
 
 
 # =============================================================================
-# 4. Controlled Step 3 Feature-Tier Registry
+# 4. Controlled Objective 3 Feature-Tier Registry
 # =============================================================================
 
+# Active native Planet Tanager-1 tiers evaluated in Objective 3 (journal workflow)
+NATIVE_FEATURE_TIERS = (
+    'Tier_A_Tanager_9feat',
+    'Tier_C_Shape_13feat',
+    'Tier_D1_PCA15',
+    'Tier_D2_FullVSWIR',
+)
+
+# Full tier registry (retains archived Tier_B_S2eq_8feat key for backward compatibility)
 FEATURE_TIERS = {
     'Tier_B_S2eq_8feat': {
-        'label': 'Scenario B: Sentinel-2A SRF (8 broadband feat, no REIP)',
+        'label': 'Archived S2A SRF Control (8 broadband feat, no REIP)',
         'n_features_desc': '8',
     },
     'Tier_A_Tanager_9feat': {
-        'label': 'Scenario A: Tanager Narrowband + REIP (9 feat, locked)',
+        'label': 'Tier A: Tanager-1 Narrowband + REIP (9 feat, baseline)',
         'n_features_desc': '9',
     },
     'Tier_C_Shape_13feat': {
-        'label': 'Scenario C: Scenario A + 4 VSWIR Shape Features (13 feat)',
+        'label': 'Tier C: Tier A + 4 VSWIR Spectral-Shape Features (13 feat)',
         'n_features_desc': '13',
     },
     'Tier_D1_PCA15': {
-        'label': 'Baseline D1: Anchor-Fitted PCA-15 (Full Clean VSWIR)',
+        'label': 'Tier D1: Anchor-Fitted PCA-15 (Full Clean VSWIR)',
         'n_features_desc': '15 PCs',
     },
     'Tier_D2_FullVSWIR': {
-        'label': 'Baseline D2: Full Clean VSWIR Reflectance (~350 bands)',
-        'n_features_desc': '~350 bands',
+        'label': 'Tier D2: Full Clean VSWIR Reflectance (348 bands)',
+        'n_features_desc': '348 bands',
     },
 }
